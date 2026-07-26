@@ -21,5 +21,8 @@ Thumbs.db
 .idea/
 .vscode/
 
+# MS Office 임시/잠금 파일 (~$로 시작)
+~$*
+
 # Logs
 *.log
