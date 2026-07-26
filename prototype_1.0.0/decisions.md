@@ -1,0 +1,65 @@
+# 결정 로그 — Prototype 1.0.0
+
+> "무엇을 **왜** 정했나"를 날짜순으로 남긴다. 나중 세션/다음 사람이 되돌리지 않게 하는 컨텍스트.
+> 새 결정은 맨 위에 추가한다. 뒤집힌 결정은 지우지 말고 "→ 이후 변경" 줄로 잇는다.
+
+---
+
+## 2026-07-26 — 개발 방법론·아키텍처 결정
+
+### D1. 바이브코딩 플레이북을 우리 프로젝트용으로 재단
+- **결정:** 개발자 참고용 `VIBE-CODING-PLAYBOOK.md`(웹/Spring·Vue 브라운필드 전제)를 그린필드 Python+LLM Agent용으로 취사선택 → `agent_ver_VIBE-CODING-PLAYBOOK.md` 작성.
+- **왜:** 원본의 ERD·HTTP 규격·빌드(Gradle/npm)는 우리와 안 맞음. AGENTS.md+tasks 규약·기각 취소선·검증 체크리스트는 유용.
+
+### D2. 실행 형태 = 서버 없는 파이썬 core (FastAPI 후순위)
+- **결정:** 프로토타입은 `python run.py`로 도는 순수 파이썬 core. **FastAPI는 마지막 태스크**로 미룸.
+- **왜:** Agent 로직 돌리는 데 서버 불필요 — LLM은 우리가 **클라이언트로 외부 호출**. 서버는 Java 백엔드(타 부서)가 우리를 부를 때만 필요. core를 먼저 완성하면 서버·HTTP 변수가 안 껴서 버그 출처가 깨끗함.
+- **연결고리:** `run_agent()`가 처음부터 `{reply, meta:{scenario, tools_called[], level}}`를 반환 → 나중 FastAPI는 이걸 봉투에 감싸기만 하면 됨(공짜) + 성공판정도 이 meta로 검증.
+
+### D3. 기능 모듈화 = 장애 격리선
+- **결정:** `agent/ · tools/(파일1개=툴1개) · preprocess/ · llm/ · schemas/ · api/(후순위)`. 에러 봉투에 `source` 필드 추가.
+- **왜:** 문제 터졌을 때 어느 모듈인지 즉시 갈리게. ReAct 구조와 자연스럽게 맞음.
+- **주의:** 과분할 금지(~6~7 모듈). 장애 격리선을 넘는 분할은 오히려 추적을 어렵게 함.
+
+### D4. 정적 모델 티어 매핑 (런타임 동적선택 ❌)
+- **결정:** 단계(모듈)별로 필요 성능에 맞는 모델을 **구현 시 고정 배치.** `llm/` 창구가 단일 관리.
+  - cheap: 라우팅·응답생성 / mid: 구조화추출·요건추출 / strong: 항목매칭·대체직군 Thought
+- **왜:** 비용·속도 최적화하되, 런타임 난이도 자동감지는 또 하나의 불확실한 LLM 호출 + 테스트 불가 → 정적 매핑이 90% 이득을 10% 리스크로.
+- **미확정(구현 태스크에서):** LLM 프레임워크(LangChain 등), 정확한 모델 ID/프로바이더. cheap 티어라도 structured output 지원 필수.
+
+### D5. 진행 기록 폴더 신설
+- **결정:** `Agent_Test/prototype_1.0.0/`에 결정로그(이 파일)·README(인덱스)·tasks/ 운영. 코드는 Agent_Test 루트.
+- **왜:** 진행상황을 코드와 분리해 추적. "결정 서술" vs "태스크 계약"을 구분.
+
+### D6. 문서 3종 존재의의·권위 확정 (코딩 = AGENTS.md만 참조)
+- **결정 — 각 문서 역할:**
+  - `agent 설계 명세서/agent_prototype_1.0.0.md` = **설계 확정 스냅샷(정본).** 툴 정의·시나리오·profile 스키마·시스템 구조·RAG 계약.
+  - `ai-agent-repo/week-6/design.md` = **week-6 과제 제출물.** 과제 템플릿(§5·§6·§7)이 강제해 담긴 구체 디테일(에러코드·공고 JSON 샘플/경로·예외흐름·T/A/O trace)은 현재 여기가 임시 유일 출처.
+  - `AGENTS.md`(생성 예정) = **구현 규약(코딩 헌법).** **코딩 중 LLM이 참조하는 유일 문서.**
+- **권위:** 설계 개념 충돌 → 스냅샷 우선 / 구현 디테일 충돌 → AGENTS.md 우선.
+- **흡수 규칙:** AGENTS.md 작성 시 design.md의 개발 조각을 이식하되, **"프로토타입 1.0.0에 진짜 필요한가"로 게이팅** 후에만 이식. 이식된 것은 AGENTS.md가 정본, design.md 사본은 과제용으로 **동결**.
+- **이식 후보 사전판정(프로토타입 필요성):**
+  - 에러 반환 계약(특히 `NOT_FOUND`) → **필요** (성공기준4·크래시 방지). `{error, source, detail}` 봉투로.
+  - 공고 JSON 필드/데이터 경로 → **필요** (load_posting·analyze_gap가 실제 소비).
+  - 예외흐름: URL 없음 → **필요** / 이력서 빈약 시 추가질의 → 싱글턴이라 **단순화·유보 검토**.
+  - T/A/O trace 예시 → **코드 이식 대상 아님.** 태스크08(성공판정) 작성 시 참조 오라클로만.
+- **별건(유보):** design.md §8·§9 마무리, week-6 제외 버전 파생.
+- **왜:** 문서 역할 중복 제거 + "코딩 = AGENTS.md 하나만" 단순 규칙 확립 → LLM이 어느 문서 볼지 헷갈릴 여지 제거.
+
+### D7. 프레임워크 = LangGraph, 프로바이더 = OpenAI 계열(GMS 경유) — D4 프로바이더 확정
+- **오케스트레이션:** **LangGraph** (LangChain 위에 얹는 그래프). 노드 안에서 LangChain `ChatModel`·`with_structured_output`·tool 사용.
+  - **왜:** 우리 Agent 핵심(`level 상/중/하 → 다음 행동`)을 **결정적 conditional edge**로 표현 → 성공기준 2·3이 "그 엣지를 탔는가"로 바로 판정(구조적 판정 철학과 일치). 노드=모듈(D3). max_steps·State 내장. 학습가치(에이전트 표준). 램프 있으나 우리 에이전트는 분기가 본질이라 값을 뽑음.
+  - 분기는 **LLM 재량이 아니라 규칙** → conditional edge로 못박아 테스트 가능. (구체 그래프는 task 07)
+- **프로바이더:** **OpenAI 계열 단일**, **GMS(SSAFY Gen AI 통합 게이트웨이) 경유.** → **D4의 "Claude 계열(예시)"를 이걸로 대체·확정.**
+  - GMS = base_url만 바꿔 OpenAI/Gemini/Claude를 한 키로 호출하는 프록시. 인증 `Authorization: Bearer $GMS_KEY`, base_url `https://gms.ssafy.io/gmsapi/api.openai.com/v1`. **GMS_KEY는 환경변수(하드코딩 금지).**
+  - **왜 OpenAI:** ① GMS+LangChain 데모 경로 그대로(`init_chat_model(model_provider="openai")`+`OPENAI_API_BASE`) 즉시 동작 ② structured output 신뢰도 최강(파싱 척추) ③ cheap 티어 1~2크레딧(Claude 최저 Haiku=10) ④ 단일 base_url 단순(D4 취지).
+- **티어 매핑 시작안(정적, `llm/` 창구, task 02 확정):** cheap=`gpt-4o-mini`(2) / mid=`gpt-4.1-mini`(4) / strong=`gpt-4.1`(16)~`gpt-5`(20).
+- **게이트(task 02):** GMS+LangChain에서 `with_structured_output` 실동작 확인, 정확한 model 문자열·크레딧 상한 확정.
+
+---
+
+## (이전 설계 확정 — 요약, 상세는 설계 명세서)
+- 툴 3개 고정(`analyze_gap`·`search_postings`·`load_posting`), Thought는 툴 아님(대체직군·공고정리).
+- Agent 정당화 = 시나리오 3의 관찰 기반 tool 체인(level 상/중/하 → 다음 행동).
+- 싱글턴(멀티턴 범위 밖), ReAct, max_steps=10.
+- profile 스키마 = `_UserProfileRead` 10필드(중심 계약). search_postings = mock(계약만 고정).
