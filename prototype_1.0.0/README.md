@@ -16,7 +16,7 @@
 |---|---|---|
 | [`../agent 설계 명세서/agent_prototype_1.0.0.md`](../agent%20설계%20명세서/agent_prototype_1.0.0.md) | 설계 확정 **스냅샷(정본)** — 툴·시나리오·스키마·구조·RAG 계약 | 배경 근거 |
 | [`../../ai-agent-repo/week-6/design.md`](../../ai-agent-repo/week-6/design.md) | **week-6 과제 제출물** — 에러코드·공고 샘플/경로·예외흐름·trace가 임시 유일 출처(→ AGENTS.md로 필요분만 이식 후 동결) | 배경 근거 |
-| `AGENTS.md` *(생성 예정)* | **구현 규약(코딩 헌법)** — 자동 로드 | ★ **LLM 유일 참조** |
+| [`../../AGENTS.md`](../../AGENTS.md) | **구현 규약(코딩 헌법)** — 자동 로드 | ★ **LLM 유일 참조** |
 | [`../agent_ver_VIBE-CODING-PLAYBOOK.md`](../agent_ver_VIBE-CODING-PLAYBOOK.md) | 개발 규약(방법론) | 세션 진행 규약 |
 | [`../rag_입출력 관련 명세서/RAG_입출력_명세서.md`](../rag_입출력%20관련%20명세서/RAG_입출력_명세서.md) | RAG 입출력 계약 | search_postings 구현 시 |
 
@@ -26,14 +26,15 @@
 - ✅ 설계 명세 확정 (툴 3개·싱글턴·ReAct)
 - ✅ 바이브코딩 플레이북 재단본 작성
 - ✅ 아키텍처 결정 (서버 없는 core / 모듈화 / 정적 모델 티어링 / FastAPI 후순위)
-- ⬜ `AGENTS.md` 초안 (다음 단계)
-- ⬜ 태스크 착수 (01 스키마부터)
+- ✅ `AGENTS.md` 작성 (코딩 헌법) · `AGENTS.md`가 코딩 시 유일 참조
+- ✅ 환경 셋업 (Python 3.11 `.venv` / `requirements.txt` 버전 핀)
+- 🟦 태스크 진행 중 — **01 완료**, 02 다음
 
 ## 태스크 진행판
 > 착수하면서 채운다. 상태: ⬜ 대기 / 🟦 진행 / ✅ 완료
 | # | 태스크 | 상태 |
 |---|---|:---:|
-| 01 | 스키마 정의 (Pydantic) | ⬜ |
+| 01 | 스키마 정의 (Pydantic) | ✅ |
 | 02 | llm/ 창구 (모델 티어 매핑) | ⬜ |
 | 03 | 이력서 파싱 (docx→profile) | ⬜ |
 | 04 | load_posting (실데이터) | ⬜ |
@@ -44,4 +45,4 @@
 | 09 | FastAPI 얇은 층 (후순위) | ⬜ |
 
 ## 다음 할 일
-- [ ] 플레이북대로 `AGENTS.md` 초안 작성 → 컨펌 → 태스크 01 착수
+- [ ] task 02 (llm/ 창구 — GMS 클라이언트·모델 티어 매핑) 명세 작성 → 컨펌 → 착수

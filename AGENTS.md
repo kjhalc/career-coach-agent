@@ -1,6 +1,6 @@
 # 커리어 코치 Agent — 이력서·공고 갭분석 Agent (Prototype 1.0.0)
 
-> 기술 스택: Python 3.x / **LangGraph**(+ LangChain primitives) / **Pydantic** / python-docx / **GMS**(OpenAI 계열)
+> 기술 스택: Python 3.11 (`.venv`) / **LangGraph**(+ LangChain primitives) / **Pydantic v2** / python-docx / **GMS**(OpenAI 계열) — 의존성 단일 출처: `requirements.txt`
 > 근거 설계: `agent 설계 명세서/agent_prototype_1.0.0.md` (정본) · 개발 규약: `agent_ver_VIBE-CODING-PLAYBOOK.md`
 > 최종 갱신일: 2026-07-26
 >
@@ -12,7 +12,7 @@
 
 | 항목 | 확정 사항 |
 |---|---|
-| 언어/런타임 | Python 3.x |
+| 언어/런타임 | **Python 3.11** (venv `.venv`). 의존성 = `requirements.txt`(단일 출처, 버전 핀) |
 | 실행 형태 | **서버 없는 파이썬 core.** `python run.py`로 직접 실행·검증 |
 | 오케스트레이션 | **LangGraph** `StateGraph`. 노드=모듈, 분기=conditional edge |
 | LLM 호출 | LangChain `ChatModel` + `with_structured_output` (노드 내부에서) |
@@ -198,7 +198,7 @@ analyze_gap.level in ("중","하")  → rationale + Thought(대체직군) + 로�
 
 ## 8. 실행
 
-- 사전조건: Python 3.x, 의존성 설치(`langgraph langchain langchain-openai pydantic python-docx`), 환경변수 `GMS_KEY`·`OPENAI_API_BASE` 설정.
+- 사전조건: Python 3.11 → `python -m venv .venv` → `.venv/Scripts/python.exe -m pip install -r requirements.txt`. 환경변수 `GMS_KEY`·`OPENAI_API_BASE`는 `.env`로 주입(task 02~).
 - 실행: `python run.py` — 서버 없이 core 직접 실행. **스모크 실행 + 성공 판정 케이스(§ 아래)가 게이트.**
 - (task 09 후) `uvicorn api.main:app` 기동 + 엔드포인트 호출을 DoD에 추가.
 

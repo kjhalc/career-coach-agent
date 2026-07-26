@@ -56,6 +56,12 @@
 - **티어 매핑 시작안(정적, `llm/` 창구, task 02 확정):** cheap=`gpt-4o-mini`(2) / mid=`gpt-4.1-mini`(4) / strong=`gpt-4.1`(16)~`gpt-5`(20).
 - **게이트(task 02):** GMS+LangChain에서 `with_structured_output` 실동작 확인, 정확한 model 문자열·크레딧 상한 확정.
 
+### D8. 개발 환경 확정 (2026-07-26, task 01 중)
+- **Python 3.11.9 + venv(`.venv`, 커밋 제외).** 의존성 = **`requirements.txt`(버전 핀, 커밋)** — 전체 스택 한 번에 설치(A안).
+- 핀: pydantic 2.13.4 / langgraph 1.2.9 / langchain 1.3.14 / langchain-openai 1.4.1 / python-docx 1.2.0 / python-dotenv 1.2.2.
+- `.env`(GMS_KEY·OPENAI_API_BASE)는 커밋 제외, `.env.example`만 커밋 예정(task 02~).
+- **왜:** 격리·재현성. **AGENTS §0·§8이 `requirements.txt`를 환경 단일 출처로 참조** → 매 세션 LLM이 환경(3.11·이 스택)을 인지하고 코드 작성.
+
 ---
 
 ## (이전 설계 확정 — 요약, 상세는 설계 명세서)
