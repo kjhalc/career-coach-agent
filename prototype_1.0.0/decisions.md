@@ -73,6 +73,17 @@
 - **경위(교훈 적용):** 설계(정본 §4.3 / AGENTS §4.1)는 "공고 JSON 1건(원본), 구조화 안 함"으로 **dict에 가깝게** 서술 → 반환 타입은 설계에 **미결정**이었음("기존에 Posting으로 정함"은 사실 아님, 문서 재확인으로 밝힘). 이번에 **새로 Posting 채택**: 파이프라인 전부 Pydantic이라 타입 안전 + `search_postings`도 `ScoredPosting(Posting)`이라 일관. 내용 동일·`.model_dump()`로 dict 복원 가능 → "구조화 안 함" 취지 위배 아님.
 - **범위 밖:** URL 정규화(슬래시·http/https), 데이터팀 실제 DB 연동 → 백로그/외부.
 
+### D11. task 07 아키텍처 = B (tool-calling ReAct + 결정적 level 엣지) — D9 게이트 해소 (2026-07-27)
+- **결정:** LangGraph 아키텍처를 **A(순수 ReAct) / B(tool-calling + 결정적 edge) / C(LLM 라우터 + 결정적 edge)** 중 **B** 채택.
+- **B 구조:** `agent`(LLM bind_tools — 툴 동적 선택) ↔ `tools` 루프 + **analyze_gap 직후 조건 엣지**(코드가 level 관찰 → 중/하면 `auto_search`로 search 강제, 상이면 종료로). = **동적 라우팅 + 결정적 level 분기.**
+- **왜 B (A/C 아님):**
+  - **agent다움**: LLM이 툴을 동적으로 운전(A와 동급) → D9 "동적 계획"에 최상 충실. C는 입구만 LLM이라 워크플로우처럼 보임.
+  - **결정적 level 분기**: 성공기준 2·3(중/하→search)이 안정(A는 게이트도 LLM이라 search 건너뛸 위험).
+  - **design.md agent 기준 충족**(§1 "관찰에 따라 결정" / §4 "Thought로 대체직군"): B에서 관찰-의존 흐름·Thought(대체직군 LLM 생성) 온전. 코드로 굳힌 건 "중/하→search" **이진 스위치뿐** — design도 이를 "(나뉘어진 워크플로우 툴)"로 인정한 부분.
+  - **반전**: A의 "게이트까지 LLM 자유"는 agent다움이 아니라 **설계 의도(중/하→검색) 위반 리스크**. B가 그 의도를 결정적으로 보장 = 더 충실.
+- **비용(감수):** 툴을 LLM이 부르므로 `@tool`/스키마 래핑 + 결과(Pydantic)→문자열 직렬화 필요(구조화 결과는 State에 별도 보관해 조건엣지·meta에 사용).
+- **해소:** D9의 ⟨task 07 게이트⟩(동적↔결정적 결합 방식) = 이 D11로 확정. (D7의 "level 분기=결정적 edge"와도 정합)
+
 ---
 
 ## (이전 설계 확정 — 요약, 상세는 설계 명세서)
