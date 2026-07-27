@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Literal, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from schemas.posting import Posting
 
@@ -28,7 +28,13 @@ class GapResult(BaseModel):
 
 
 class MatchReason(BaseModel):
+    """RAG 매칭 근거(디버그/관측) — 계약 단일출처: RAG 입출력 명세서(3필드).
+    extra="allow": RAG가 나중에 디버그 필드 추가해도 버리지 않는다."""
+
+    model_config = ConfigDict(extra="allow")
+
     matched_skills: list[str] = Field(default_factory=list)
+    matched_keywords: list[str] = Field(default_factory=list)
     matched_fields: list[str] = Field(default_factory=list)
 
 

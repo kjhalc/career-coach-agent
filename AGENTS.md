@@ -71,7 +71,7 @@
 ### 2.3 search_postings 출력
 ```jsonc
 { "postings": [ { /* 원본 공고 JSON */ , "score": 0.71,
-                  "match_reason": { "matched_skills": [...], "matched_fields": [...] } } ] }
+                  "match_reason": { "matched_skills": [...], "matched_keywords": [...], "matched_fields": [...] } } ] }  // 계약: RAG 명세서(3필드)
 ```
 - 정렬: `score` 내림차순 / 기본 `TOP_K=3` / 결과 0건 → `{ "postings": [] }`
 - 상세 계약: `rag_입출력 관련 명세서/RAG_입출력_명세서.md`
