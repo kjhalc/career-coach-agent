@@ -38,8 +38,12 @@ def _load_postings() -> list[dict]:
 
 def _extract_terms(
     query: str | UserProfile | dict,
-) -> tuple[list[str], list[str], dict[str, str]]:
-    """입력 → (skills, keywords, term→기여필드). 직업명이면 skills=[], keywords=직업명 토큰."""
+) -> tuple[list[str], list[str], dict[str, str], bool]:
+    """입력 → (skills, keywords, term→기여필드, title_only).
+
+    - profile → skills·techStack 를 본문(title+detail_text)에서 매칭 (title_only=False)
+    - 직업명(str) → 토큰을 **제목(title)에서만** 매칭 (title_only=True) — 본문 전체면 false positive 많음
+    """
     if isinstance(query, dict):
         query = UserProfile(**query)
     if isinstance(query, UserProfile):
@@ -49,10 +53,10 @@ def _extract_terms(
         )
         field = {s: "skills" for s in skills}
         field.update({t: "projects.techStack" for t in techstack})
-        return skills, techstack, field
-    # 직업명 문자열
+        return skills, techstack, field, False
+    # 직업명 문자열 → 제목 매칭
     terms = list(dict.fromkeys([query, *query.split()]))
-    return [], terms, {t: "query" for t in terms}
+    return [], terms, {t: "query" for t in terms}, True
 
 
 def search_postings(query: str | UserProfile | dict) -> SearchResult:
@@ -60,11 +64,15 @@ def search_postings(query: str | UserProfile | dict) -> SearchResult:
 
     원본 공고 필드는 그대로 두고 score·match_reason만 얹어 top_k개를 반환. 0건이면 빈 배열.
     """
-    skills, keywords, field = _extract_terms(query)
+    skills, keywords, field, title_only = _extract_terms(query)
     all_terms = skills + keywords
     scored: list[tuple[float, ScoredPosting]] = []
     for p in _load_postings():
-        hay = f"{p.get('title', '')} {p.get('detail_text', '')}".lower()
+        # 직업명 → 제목만, profile → 제목+본문
+        if title_only:
+            hay = str(p.get("title", "")).lower()
+        else:
+            hay = f"{p.get('title', '')} {p.get('detail_text', '')}".lower()
         m_skills = [s for s in skills if s.lower() in hay]
         m_keywords = [k for k in keywords if k.lower() in hay]
         matched = m_skills + m_keywords
