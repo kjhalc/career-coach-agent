@@ -108,19 +108,25 @@ def _tools_node(state: AgentState) -> dict:
                 out.append(ToolMessage(content="이력서가 없어 추천할 수 없습니다.", tool_call_id=tid))
                 log.info("[%s] node=tools tool=search_postings → 이력서 없음", state["run_id"])
                 continue
-            titles = [f"{p.company}:{p.title}" for p in res.postings[:3]]
-            summary = f"공고 {len(res.postings)}건 {titles}" if res.postings else "관련 공고 없음"
+            parts = []
+            for p in res.postings[:3]:
+                m = p.match_reason
+                why = (m.matched_skills or m.matched_keywords)[:3]
+                parts.append(f"{p.company}:{str(p.title)[:22]} (score {p.score}, 매칭 {why})")
+            summary = (f"공고 {len(res.postings)}건 — " + " / ".join(parts)) if res.postings else "관련 공고 없음"
         elif name == "analyze_gap":
-            if profile is None or current_posting is None:
-                summary = "갭분석 불가: 이력서나 공고가 없습니다."
+            if current_posting is None:
+                summary = "갭분석 불가: 조회된 공고가 없습니다 — 먼저 공고 URL을 알려주세요."
+            elif profile is None:
+                summary = "갭분석 불가: 이력서가 없습니다."
             else:
                 res = T.analyze_gap(profile, current_posting)
                 if isinstance(res, GapResult):
                     level = res.level
                     summary = (f"갭분석 결과 level={res.level} | 충족 {res.matched_required} | "
                                f"부족 {res.missing_required} | 판정불가 {len(res.uncertain)}")
-                else:
-                    summary = f"갭분석 실패: {res.error}"
+                else:  # ToolError — 원인(detail)을 그대로 전달해 reply가 정확해지도록
+                    summary = f"갭분석 불가: {res.detail}"
         else:
             summary = f"알 수 없는 도구: {name}"
         log.info("[%s] node=tools tool=%s → %s", state["run_id"], name, summary[:90])

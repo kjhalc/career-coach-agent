@@ -73,9 +73,11 @@ def analyze_gap(profile, posting) -> GapResult | ToolError:
 
     # 입력 검증
     if not (post.detail_text and post.detail_text.strip()):
-        return ToolError(error="INSUFFICIENT_INPUT", source="analyze_gap", detail="공고 detail_text 없음")
+        return ToolError(error="INSUFFICIENT_INPUT", source="analyze_gap",
+                         detail="공고 본문(detail_text)이 없습니다 — 이미지 공고일 수 있어 요건을 추출할 수 없습니다")
     if not (prof.skills or prof.experiences or prof.projects):
-        return ToolError(error="INSUFFICIENT_INPUT", source="analyze_gap", detail="이력서 로드베어링 정보 없음")
+        return ToolError(error="INSUFFICIENT_INPUT", source="analyze_gap",
+                         detail="이력서에 스킬·경력·프로젝트 정보가 없습니다")
 
     # ① [LLM/mid] 요건 추출
     reqs: _Requirements = get_structured_llm("mid", _Requirements).invoke(

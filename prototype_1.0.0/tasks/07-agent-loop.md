@@ -93,3 +93,7 @@ step: int                                  # max_steps 가드
 - **관찰**: LLM이 `load_posting`+`analyze_gap`을 **한 턴에 병렬** 호출하기도 함. tools 노드가 순서대로 처리(load 먼저 → current_posting 세팅 후 gap)라 동작. ⚠️ 만약 gap이 리스트 앞이면 posting=None 위험 → 향후 tool_calls 정렬(load 우선) 고려(백로그).
 - **상 비결정성**: 같은 프론트 공고가 task 06(0.727 상) vs 지금(중) — analyze_gap LLM 폴백 변동. 기준3은 결정적 조건엣지로 보장, 런타임 상은 미시연.
 - scenario 제거(D11 후속) — meta는 {tools_called, level, run_id}.
+- **직접 테스트 후속 수정 (2026-07-27)**: chat.py로 직접 돌려 발견한 디버깅성 개선 —
+  ① 실패 원인 명확화(공고 없음 vs 이미지 공고 본문 없음 vs 이력서 없음 구분, `analyze_gap` ToolError `detail`을 reply까지 전달) → reply가 "이력서 탓" 오도 안 함.
+  ② 검색 로그·요약에 `score`·`match_reason` 포함 → 왜 추천됐나 가시화.
+  ※ 대화 맥락 기억(멀티턴)은 별개 결정으로 보류(설계 §9 싱글턴).
