@@ -17,13 +17,17 @@ Level = Literal["상", "중", "하"]
 
 
 class GapResult(BaseModel):
-    """analyze_gap 출력 (AGENTS §4.1)."""
+    """analyze_gap 출력 (AGENTS §4.1).
+
+    `uncertain`: 판정 불가 요건(not_met과 구분 — score 분모·missing에서 제외).
+    """
 
     score: float
     level: Level
     matched_required: list[str] = Field(default_factory=list)
     missing_required: list[str] = Field(default_factory=list)
     matched_preferred: list[str] = Field(default_factory=list)
+    uncertain: list[str] = Field(default_factory=list)
     rationale: str
 
 
