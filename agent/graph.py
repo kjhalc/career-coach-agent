@@ -57,6 +57,7 @@ SYSTEM = """당신은 커리어 코치 AI Agent입니다. 사용자의 이력서
 - 특정 직군 공고 찾기 → search_postings(job_name).
 - 취업과 무관한 질의 → "취업 관련 외 질의는 받지 않습니다"로 거절 (도구 안 씀).
 - 일상 대화 → 공감하고, 이력서/공고를 주면 도울 수 있음을 안내 (도구 안 씀).
+- **공고를 나열·추천할 때는 각 공고의 URL을 반드시 함께 제시**하세요 (사용자가 바로 갭분석에 쓸 수 있게).
 도구가 더 필요 없으면 한국어로 최종 답변을 작성하세요."""
 
 
@@ -116,8 +117,8 @@ def _tools_node(state: AgentState) -> dict:
             for p in res.postings[:3]:
                 m = p.match_reason
                 why = (m.matched_skills or m.matched_keywords)[:3]
-                parts.append(f"{p.company}:{str(p.title)[:22]} (score {p.score}, 매칭 {why})")
-            summary = (f"공고 {len(res.postings)}건 — " + " / ".join(parts)) if res.postings else "관련 공고 없음"
+                parts.append(f"{p.company} | {str(p.title)[:30]} | {p.url} (score {p.score}, 매칭 {why})")
+            summary = (f"공고 {len(res.postings)}건:\n" + "\n".join(parts)) if res.postings else "관련 공고 없음"
         elif name == "analyze_gap":
             if current_posting is None:
                 summary = "갭분석 불가: 조회된 공고가 없습니다 — 먼저 공고 URL을 알려주세요."
@@ -146,10 +147,10 @@ def _auto_search_node(state: AgentState) -> dict:
         f"'직군명'만 (설명 없이) 출력하세요. 스킬: {skills}"
     ).content.strip().splitlines()[0].strip()
     res = T.search_postings(alt)
-    titles = [f"{p.company}:{p.title}" for p in res.postings[:3]]
+    lst = [f"{p.company} | {str(p.title)[:30]} | {p.url}" for p in res.postings[:3]]
     tools_called = list(state.get("tools_called", [])) + ["search_postings"]
     log.info("[%s] node=auto_search 대체직군=%r → %d건", state["run_id"], alt, len(res.postings))
-    ctx = f"[시스템: 갭이 커서 대체직군 '{alt}' 공고를 찾았습니다] {len(res.postings)}건 {titles}"
+    ctx = f"[시스템: 갭이 커서 대체직군 '{alt}' 공고 {len(res.postings)}건]\n" + "\n".join(lst)
     return {"messages": [HumanMessage(content=ctx)], "tools_called": tools_called}
 
 
