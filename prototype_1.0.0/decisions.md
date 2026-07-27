@@ -68,6 +68,11 @@
 - **경위(교훈):** AGENTS §5.2가 소스 모순(정본 §4 ReAct ↔ §6.4 "라우팅=워크플로우")을 규칙 쪽으로 **조용히 봉합**해 "명시적 감지(플래그+정규식)"로 서술 → 실제 의도(동적)와 충돌해 교정. 재발방지 feedback 메모리화([[surface-ambiguity-not-silent-resolve]]).
 - **⟨task 07 게이트⟩:** 동적 계획 ↔ 결정적 level 분기의 그래프 결합 방식. 성공기준 1·4(호출 여부)는 LLM 의존이 되므로 문구 다듬기.
 
+### D10. load_posting 반환 = Posting(타입 객체) + URL 정확 일치 (task 04, 2026-07-27)
+- **결정:** `load_posting(url)` 성공 시 **`Posting`(Pydantic)** 반환, 실패 시 `ToolError(NOT_FOUND)`. URL은 **정확 일치**.
+- **경위(교훈 적용):** 설계(정본 §4.3 / AGENTS §4.1)는 "공고 JSON 1건(원본), 구조화 안 함"으로 **dict에 가깝게** 서술 → 반환 타입은 설계에 **미결정**이었음("기존에 Posting으로 정함"은 사실 아님, 문서 재확인으로 밝힘). 이번에 **새로 Posting 채택**: 파이프라인 전부 Pydantic이라 타입 안전 + `search_postings`도 `ScoredPosting(Posting)`이라 일관. 내용 동일·`.model_dump()`로 dict 복원 가능 → "구조화 안 함" 취지 위배 아님.
+- **범위 밖:** URL 정규화(슬래시·http/https), 데이터팀 실제 DB 연동 → 백로그/외부.
+
 ---
 
 ## (이전 설계 확정 — 요약, 상세는 설계 명세서)

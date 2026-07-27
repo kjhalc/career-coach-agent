@@ -28,7 +28,7 @@
 - ✅ 아키텍처 결정 (서버 없는 core / 모듈화 / 정적 모델 티어링 / FastAPI 후순위)
 - ✅ `AGENTS.md` 작성 (코딩 헌법) · `AGENTS.md`가 코딩 시 유일 참조
 - ✅ 환경 셋업 (Python 3.11 `.venv` / `requirements.txt` 버전 핀)
-- 🟦 태스크 진행 중 — **01·02·03 완료**, 04 다음 · 이력서 docx→profile 실파싱 성공(skills 25·projects 3)
+- 🟦 태스크 진행 중 — **01~04 완료**, 05 다음 · load_posting(URL→Posting/NOT_FOUND) 실데이터 검증
 
 ## 태스크 진행판
 > 착수하면서 채운다. 상태: ⬜ 대기 / 🟦 진행 / ✅ 완료
@@ -37,7 +37,7 @@
 | 01 | 스키마 정의 (Pydantic) | ✅ |
 | 02 | llm/ 창구 (모델 티어 매핑) | ✅ |
 | 03 | 이력서 파싱 (docx→profile) | ✅ |
-| 04 | load_posting (실데이터) | ⬜ |
+| 04 | load_posting (실데이터) | ✅ |
 | 05 | search_postings (mock) | ⬜ |
 | 06 | analyze_gap (LLM+채점) | ⬜ |
 | 07 | agent 루프·라우팅 (ReAct)·run_agent | ⬜ |
@@ -45,4 +45,4 @@
 | 09 | FastAPI 얇은 층 (후순위) | ⬜ |
 
 ## 다음 할 일
-- [ ] task 04 (load_posting — 공고 URL로 DB 조회) 명세 작성 → 컨펌 → 착수
+- [ ] task 05 (search_postings — RAG Mock) 명세 작성 → 컨펌 → 착수
