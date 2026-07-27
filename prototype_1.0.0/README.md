@@ -48,6 +48,7 @@
 | 09 | FastAPI 얇은 층 (Java 연결) | ⏸ 고도화로 연기(D13) |
 | 10 | Agent Eval (다중실행 일관성·궤적) | ✅ |
 
-## 다음 할 일 (고도화 — 프로토타입 1.0.0 이후)
-- [ ] task 09 FastAPI — 실제 Java 백엔드 연결 시점에
-- [ ] 실제 RAG 연동 (search_postings mock 교체) · 멀티턴 대화 · Agent Eval 품질 심화(LLM-judge) 등 (design.md §8)
+## 다음 할 일 (고도화 로드맵 — 상세 decisions D14)
+- [ ] **1.0.1** (구조 유지): 다중 입력 강건화(여러 이력서·다양 케이스) · 표 이력서 파싱 · analyze_gap 정교화 · mock 검색 품질↑
+- [ ] **1.1.0** (구조 진화): 멀티턴 대화 상태 · Agent Eval 심화(LLM-judge)
+- [ ] 후순위: FastAPI(Java 연결) / 우리 밖: 실제 RAG(RAG팀)·OCR(데이터팀)
