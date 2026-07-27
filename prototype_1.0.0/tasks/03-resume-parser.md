@@ -65,3 +65,4 @@ docx → [docx_to_text] python-docx 문단 추출 (표 없는 텍스트 이력�
 ## 구현 메모 — 채택 방식 결정 (계획과 다르게 간 경우만)
 - DoD 초안은 "skills·**experiences** 비어있지 않음"이었으나, 실제 이서현은 **신입(경력 없음)**이라 `experiences=[]`가 정상.
   → sanity를 **skills 필수 + projects 기대**로 조정(experiences 하드 assert 제거). "없는 섹션 []"이 실데이터에서 맞게 동작함을 오히려 검증.
+- **후속 프롬프트 튜닝 (2026-07-27)**: 결과 눈검토에서 quality quirk 2개 발견 — ① 프로젝트가 `experiences`에 중복 분류 ② 어학(TOEIC·OPIc)이 `certifications`에도 중복. 시스템 프롬프트에 **분류 규칙 3줄** 추가(experiences=실제 재직 경력만 / projects 분리 / 어학은 languages에만). **2회 재실행 모두 개선 확인**(experiences=0, 어학 중복 없음). ※ 프롬프트는 경향 개선일 뿐 비결정성 완전 제거는 아님. 구조 판정과 별개의 품질 개선.
