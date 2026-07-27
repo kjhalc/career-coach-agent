@@ -22,6 +22,11 @@ _GRADE_HIGH = 0.70
 _GRADE_MID = 0.40
 
 
+def _level_of(score: float) -> str:
+    """score → level(상/중/하). 임계치는 위 상수 (task 06 확정). 테스트에서 재사용."""
+    return "상" if score >= _GRADE_HIGH else "중" if score >= _GRADE_MID else "하"
+
+
 # --- 내부 스키마 (모듈 로컬 — 공개 계약 아님) ---
 class _Requirements(BaseModel):
     required: list[str] = Field(default_factory=list)
@@ -121,7 +126,7 @@ def analyze_gap(profile, posting) -> GapResult | ToolError:
         total_w = sum(_TYPE_W[rt] for _, rt, _ in decided)
         got = sum(_STATUS_S[s] * _TYPE_W[rt] for _, rt, s in decided)
         score = round(got / total_w, 3) if total_w else 0.5
-        level = "상" if score >= _GRADE_HIGH else "중" if score >= _GRADE_MID else "하"
+        level = _level_of(score)
     else:
         score, level = 0.5, "중"  # 판정불가 중립 (엣지)
 
