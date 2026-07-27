@@ -89,11 +89,10 @@ def main() -> int:
         passed = sum(1 for t, l in runs if check(t, l))
         mark = "✅" if passed == n else ("⚠️" if passed else "❌")
         print(f"\n[{name}] {mark} 일관성 {passed}/{n}")
+        for i, (t, l) in enumerate(runs, 1):  # 실행별 원문 기록(증거)
+            print(f"    run{i} {'ok  ' if check(t, l) else '이탈'}: tools={t} level={l}")
         if passed < n:
             deviated += 1
-            for t, l in runs:
-                if not check(t, l):
-                    print(f"    이탈: tools={t} level={l}")
 
     print(f"\n=== 판정 케이스 중 이탈 {deviated}건 "
           f"({'전부 일관' if deviated == 0 else '위 덤프 확인'}) ===")
