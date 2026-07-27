@@ -95,7 +95,11 @@ def _tools_node(state: AgentState) -> dict:
             res = T.load_posting(args.get("url", ""))
             if isinstance(res, Posting):
                 current_posting = res
-                summary = f"공고 조회 OK: {res.company} | {res.title}"
+                body = (res.detail_text or "").strip()
+                excerpt = (body[:500] + "…") if len(body) > 500 else (body or "(본문 없음 — 이미지 공고)")
+                summary = (f"공고 조회 OK — {res.company} | {res.title}\n"
+                           f"경력:{res.experience} · 지역:{res.location} · 마감:{res.deadline}\n"
+                           f"본문발췌: {excerpt}")
             else:
                 summary = f"공고 조회 실패: {res.error} — {res.detail}"
         elif name == "search_postings":
