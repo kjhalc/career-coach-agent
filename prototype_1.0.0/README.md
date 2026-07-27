@@ -30,7 +30,8 @@
 - ✅ 아키텍처 결정 (서버 없는 core / 모듈화 / 정적 모델 티어링 / FastAPI 후순위)
 - ✅ `AGENTS.md` 작성 (코딩 헌법) · `AGENTS.md`가 코딩 시 유일 참조
 - ✅ 환경 셋업 (Python 3.11 `.venv` / `requirements.txt` 버전 핀)
-- 🟦 태스크 진행 중 — **01~08·10 완료**, 09(FastAPI, 후순위)만 남음 · 검사 19/19 PASS + **Agent Eval 8케이스 3/3 일관**
+- 🎉 **프로토타입 1.0.0 개발·검증 완결** (01~08·10) — 검사 19/19 · Eval 8/8 3/3 · 수동 S1~S4 + 성공기준 5개 런타임 시연
+- FastAPI(09)는 **고도화로 연기**(D13, Java 연결 시점에). 그 외 고도화 백로그: 실제 RAG·멀티턴·Eval 심화 등
 
 ## 태스크 진행판
 > 착수하면서 채운다. 상태: ⬜ 대기 / 🟦 진행 / ✅ 완료
@@ -44,8 +45,9 @@
 | 06 | analyze_gap (LLM+채점) | ✅ |
 | 07 | agent 루프·라우팅 (ReAct)·run_agent | ✅ |
 | 08 | 성공 판정 케이스 검증 | ✅ |
-| 09 | FastAPI 얇은 층 (후순위 — Java 연결 시) | ⬜ |
+| 09 | FastAPI 얇은 층 (Java 연결) | ⏸ 고도화로 연기(D13) |
 | 10 | Agent Eval (다중실행 일관성·궤적) | ✅ |
 
-## 다음 할 일
-- [ ] task 09 (FastAPI 얇은 층 — run_agent를 HTTP로, Java 연결) — **실제 백엔드 붙일 때**. 프로토타입 코어·검증은 완료
+## 다음 할 일 (고도화 — 프로토타입 1.0.0 이후)
+- [ ] task 09 FastAPI — 실제 Java 백엔드 연결 시점에
+- [ ] 실제 RAG 연동 (search_postings mock 교체) · 멀티턴 대화 · Agent Eval 품질 심화(LLM-judge) 등 (design.md §8)
