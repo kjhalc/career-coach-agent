@@ -2,7 +2,7 @@
 
 > 기술 스택: Python 3.11 (`.venv`) / **LangGraph**(+ LangChain primitives) / **Pydantic v2** / python-docx / **GMS**(OpenAI 계열) — 의존성 단일 출처: `requirements.txt`
 > 근거 설계: `agent 설계 명세서/agent_prototype_1.0.0.md` (정본) · 개발 규약: `agent_ver_VIBE-CODING-PLAYBOOK.md`
-> 최종 갱신일: 2026-07-26
+> 최종 갱신일: 2026-07-27 (task 01~06 완료, D11 반영)
 >
 > ⚠️ **이 파일이 코딩 시 유일 참조.** 설계 문서는 배경 근거(decisions.md D6). `⟨확정 필요 — task NN⟩`은 지어내지 말고 해당 태스크에서 정한다.
 
@@ -79,9 +79,10 @@
 ### 2.4 run_agent 반환 계약 (core 출력)
 ```jsonc
 { "reply": "<자연어 응답>",
-  "meta": { "scenario": 1-6, "tools_called": ["load_posting","analyze_gap", ...], "level": "상|중|하|null" } }
+  "meta": { "tools_called": ["load_posting","analyze_gap", ...], "level": "상|중|하|null", "run_id": "<uuid>" } }
 ```
-- `meta.tools_called`로 성공 판정(§7)을 로그 없이 검증. FastAPI(task 09)는 이걸 봉투에 감싸기만 함.
+- `meta.tools_called`·`level`로 성공 판정(§8) 검증. `run_id`로 로그 연결. FastAPI(task 09)는 봉투로 감쌈.
+- ~~scenario~~ 제거(D11 후속): agent는 자기 시나리오를 자칭 안 함. scenario 판정은 test 쪽(task 08).
 
 ---
 
@@ -110,7 +111,7 @@ Agent_Test/
 | 툴 | 입력 | 출력(성공) | 실패 | 사용 조건 |
 |---|---|---|---|---|
 | `load_posting` | 공고 URL(str) | 공고 JSON 1건(원본) | `NOT_FOUND` | 사용자가 공고 URL 제시 (시나리오 2·3) |
-| `analyze_gap` | profile(JSON) + 공고(JSON, `detail_text`) | `{ score, level, matched_required[], missing_required[], matched_preferred[], rationale }` | `INSUFFICIENT_INPUT` | 이력서·공고 둘 다 (시나리오 3) |
+| `analyze_gap` | profile(JSON) + 공고(JSON, `detail_text`) | `{ score, level, matched_required[], missing_required[], matched_preferred[], uncertain[], rationale }` | `INSUFFICIENT_INPUT` | 이력서·공고 둘 다 (시나리오 3) |
 | `search_postings` | 직업명(str) **또는** profile(JSON) | `{ postings: [...] }` (§2.3) | 0건→`{postings:[]}` / 오류→`SEARCH_FAILED` | 추천(1)·직군검색(4)·대체직군(3 중·하) |
 
 ### 4.2 외부 API 계약 (FastAPI ↔ Java) — **후순위(task 09)**
@@ -124,10 +125,10 @@ Agent_Test/
 ### 5.1 analyze_gap 채점
 ```
 1) [LLM/mid] detail_text → 필수/우대 항목 리스트 추출
-2) [LLM/strong] 각 항목을 profile이 커버하는지 매칭 (matched / partial / missing)
-3) [알고리즘] 가중치 합산 → score → level(상/중/하)
+2) **룰 스킬 매칭(met)** + 나머지 [LLM/strong] 폴백 (met / not_met / uncertain)  ← 결정론 우선(task 06)
+3) [알고리즘] 가중치 합산(**uncertain 제외**) → score → level(상/중/하)
 ```
-- 가중치·`score→상/중/하` 임계값 → ⟨확정 필요 — task 06⟩ (단순 비율부터 시작).
+- **확정(task 06):** score≥0.70 상 / 0.40~0.70 중 / <0.40 하. required=1.0·preferred=0.5, met=1.0·not_met=0.0. `uncertain`은 not_met과 구분(분모 제외).
 
 ### 5.2 라우팅 = LLM 동적 계획 (고정 시나리오 아님) — *설계서 §4 ReAct·§6.1*
 사용자 **자연어 쿼리**를 LLM이 읽고, `profile` 존재 여부 등 컨텍스트와 함께 **어떤 툴을 호출할지 동적으로 계획**한다(ReAct 루프). 규칙 기반 시나리오 분류가 **아니다**.
@@ -142,7 +143,7 @@ Agent_Test/
 | 5 | 일상 대화 | 툴 없음 → 시나리오 1·2·3 안내·유도 (Guardrail) |
 | 6 | 취업 무관 | 툴 없음 → "취업 관련 외 질의는 받지 않습니다" 거절 |
 
-> ⟨task 07⟩ 동적 계획(§5.2) ↔ 결정적 level 분기(§5.3) 결합 방식은 구현 시 확정. 성공기준 1·4(analyze_gap/load_posting 호출 여부)는 LLM 의존이 되므로 문구 다듬기.
+> **확정(D11 = B 아키텍처):** tool-calling ReAct(LLM 동적 라우팅) + `analyze_gap` 후 **결정적 조건엣지**(level 중/하 → auto_search). 성공기준 1·4(호출 여부)는 LLM 의존(동적).
 
 ### 5.3 관찰 기반 분기 (Agent 핵심 — LangGraph conditional edge)
 ```
@@ -190,7 +191,7 @@ analyze_gap.level in ("중","하")  → rationale + Thought(대체직군) + 로�
 | `SEARCH_FAILED` | search_postings | 검색 오류 (0건은 에러 아님 → `{postings:[]}`) |
 | 상수 `MAX_STEPS` | agent | 10 |
 | 상수 `TOP_K` | search_postings | 3 |
-| 상수 `LEVEL 임계치` | analyze_gap | ⟨확정 필요 — task 06⟩ 예: score≥0.7 상 / 0.4~0.7 중 / <0.4 하 |
+| 상수 `LEVEL 임계치` | analyze_gap | **확정(task 06):** score≥0.70 상 / 0.40~0.70 중 / <0.40 하 |
 | 상수 `MODEL_TIER[티어]` | llm | §5.5 → 실제 model 문자열 (task 02 확정) |
 
 ### 예외 흐름 *(design.md §5 이식)*
