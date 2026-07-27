@@ -13,9 +13,9 @@ from schemas.tool_io import Level
 
 
 class Meta(BaseModel):
-    scenario: int                                   # 1~6 (AGENTS §5.2)
     tools_called: list[str] = Field(default_factory=list)
     level: Optional[Level] = None                   # analyze_gap 결과 (없으면 None)
+    run_id: str = ""                                # 대화 단위 식별(로그 연결). scenario는 제거(D11 후속)
 
 
 class RunAgentResult(BaseModel):
