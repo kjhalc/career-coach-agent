@@ -14,6 +14,7 @@
 ## 이력 (최신 위)
 | 날짜 | 대상 | 결과 |
 |---|---|---|
+| 2026-07-27 | [1.0.1 baseline 관찰](2026-07-27_1.0.1-baseline-observation.md) — analyze_gap/라우팅 측정먼저 | 노림 절반 ✗ → **W1~W4 진단**(거짓 상 등) → D16 |
 | 2026-07-27 | [manual user test](2026-07-27_manual-user-test.md) — chat.py 수동 대화(S1~S4) | 정상 + **S3 상 → 기준3 런타임 검증** |
 | 2026-07-27 | [task10 eval](2026-07-27_task10-eval.md) — Agent Eval(다중실행 일관성) | 8케이스 3/3 일관, 이탈 0 |
 | 2026-07-27 | [task08 checks](2026-07-27_task08-checks.md) — 성공판정 검사 셋 | 19/19 PASS |
