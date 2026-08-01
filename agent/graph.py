@@ -23,8 +23,7 @@ from schemas import GapResult, Meta, Posting, RunAgentResult, UserProfile
 log = logging.getLogger("agent")
 MAX_STEPS = 10
 
-
-# --- LLM용 도구 스키마 (실행은 tools 노드가 함) ---
+# --- LLM용 도구 스키마 (실행은 tools 노드가 함) --- 
 @tool
 def load_posting(url: str) -> str:
     """공고 URL로 해당 공고 1건을 DB에서 조회한다. 사용자가 공고 URL을 제시하면 사용."""
@@ -60,7 +59,7 @@ SYSTEM = """당신은 커리어 코치 AI Agent입니다. 사용자의 이력서
 - **공고를 나열·추천할 때는 각 공고의 URL을 반드시 함께 제시**하세요 (사용자가 바로 갭분석에 쓸 수 있게).
 도구가 더 필요 없으면 한국어로 최종 답변을 작성하세요."""
 
-
+# 에이전트 타입을 클래스로써 선언한듯 함.
 class AgentState(TypedDict):
     run_id: str
     messages: Annotated[list, add_messages]
@@ -70,8 +69,11 @@ class AgentState(TypedDict):
     level: Optional[str]
     step: int
 
+# agent 노드로 툴이 아닌 그 외 내용을 담는 노드인듯 함 (틀림)
+# -> 모델을 호출하는 곳임 (결과가 툴 호출이 될 수도, 최종 답변이 될 수도 있음)
+# --> 쉽게 말해 판단 담당 이라고 함
 
-def _agent_node(state: AgentState) -> dict:
+def _agent_node(state: AgentState) -> dict: 
     step = state.get("step", 0) + 1
     msgs = state["messages"]
     if not any(isinstance(m, SystemMessage) for m in msgs):
@@ -81,7 +83,7 @@ def _agent_node(state: AgentState) -> dict:
     log.info("[%s][step %d] node=agent tool_calls=%s", state["run_id"], step, calls)
     return {"messages": [resp], "step": step}
 
-
+# 툴 부분에 대해서 처리하는 노드인듯 함
 def _tools_node(state: AgentState) -> dict:
     last = state["messages"][-1]
     profile = state.get("profile")
@@ -138,7 +140,7 @@ def _tools_node(state: AgentState) -> dict:
         out.append(ToolMessage(content=summary, tool_call_id=tid))
     return {"messages": out, "tools_called": tools_called, "level": level, "current_posting": current_posting}
 
-
+# 이건 뭐지? 뭔가 모양을 보니 갭분석 후 대체 직군 찾는 부분인듯 한데 잘은 모르겠음
 def _auto_search_node(state: AgentState) -> dict:
     profile = state.get("profile")
     skills = [s.name for s in profile.skills][:8] if profile else []
@@ -153,15 +155,18 @@ def _auto_search_node(state: AgentState) -> dict:
     ctx = f"[시스템: 갭이 커서 대체직군 '{alt}' 공고 {len(res.postings)}건]\n" + "\n".join(lst)
     return {"messages": [HumanMessage(content=ctx)], "tools_called": tools_called}
 
-
+# 이름과 내용을 보니 맥스스텝에 도달하면 끝내는건가?? 잘 모르겟음
+# -> 마지막 줄을 보삼
 def _route_after_agent(state: AgentState):
     if state.get("step", 0) >= MAX_STEPS:
         log.info("[%s] max_steps 도달 → END", state["run_id"])
         return END
     last = state["messages"][-1]
+
+    # tool_call이 남아있으면 호출하고 아니면 끝내는 분기점 조절하는 교통경찰 인듯?
     return "tools" if getattr(last, "tool_calls", None) else END
 
-
+#왜 함수이름과 매개변수가 같은 데 두번 선언되어있지? 이건 파이썬 문법적으로도 잘 모르곘음
 def _route_after_tools(state: AgentState):
     tc = state.get("tools_called", [])
     if tc and tc[-1] == "analyze_gap" and state.get("level") in ("중", "하"):
@@ -172,7 +177,7 @@ def _route_after_tools(state: AgentState):
 
 _GRAPH = None
 
-
+# 그래프라는 함수도 있네? 그래프가 비었으면 각각을 세팅해주는 건가보다 초깃값 세팅인듯
 def _graph():
     global _GRAPH
     if _GRAPH is None:
@@ -187,7 +192,7 @@ def _graph():
         _GRAPH = g.compile()
     return _GRAPH
 
-
+# 쿼리와 유저 프로필정보를 받아서, 에이전트 자체를 호출하는건가? 디테일하게 는 잘 모르겠음.
 def run_agent(query: str, profile: UserProfile | dict | None = None) -> RunAgentResult:
     """자연어 쿼리 + (사전파싱) profile → RunAgentResult{reply, meta}. raise 안 함."""
     run_id = uuid.uuid4().hex[:8]
