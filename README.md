@@ -130,20 +130,40 @@ python chat.py   # 대화형 — 직접 질의 입력
 
 ## 성공 판정 기준 확인 (설계서 §8)
 
+**5개 전부 통과.** 근거는 실행 trace 파일(`traces/samples/`)로 남아 있다.
+
+> 기준 2와 3은 **쌍**이다. 하나만으로는 "관찰이 분기를 결정한다"가 증명되지 않는다 — 항상 검색하는 코드여도 기준 2는 통과하기 때문. **양방향(중/하 → 검색함, 상 → 검색 안 함)이 다 확인돼야** §1·§4의 Agent 정당화가 성립한다.
+
 | # | 기준 | 결과 | 근거 |
 |---|---|---|---|
 | 1 | 이력서+공고 요청에서 `analyze_gap`이 호출된다 | **통과** | 예시 1 로그: `tool_calls=['load_posting','analyze_gap']` |
 | 2 | `level`이 중/하면 이어서 `search_postings`(대체직군)가 호출된다 ★핵심 | **통과** | 예시 1 로그: `route_after_tools: level=중 → auto_search` → `node=auto_search ... → 3건`. 단, 구현상 모델의 tool call이 아니라 `auto_search` 노드가 직접 호출 (설계 변경 항목 참조) |
-| 3 | `level`이 상이면 추가 검색 없이 근거만 출력한다 | **미검증** | 샘플 데이터로 `level='상'` 케이스를 만들지 못함. 1.0.1에서 합성 이력서 매트릭스로 재시도 예정 |
+| 3 | `level`이 상이면 추가 검색 없이 근거만 출력한다 | **통과** | 백엔드 이력서(`합성이력서/이력서_정민준_백엔드.docx`) × 백엔드 공고 → `level='상'`. trace의 `tools_called`가 `['load_posting','analyze_gap']` 2개로 **`search_postings` 미호출**, `auto_search` 노드 항목 없음 (`traces/samples/04`) |
 | 4 | 없는 URL이면 `NOT_FOUND`를 반환하고 죽지 않고 안내한다 | **통과** | 예시 2 (위 동작 근거) |
 | 5 | 모든 요청이 `max_steps`(10) 이내 종료한다 | **통과 (단 결함 있음)** | 관측된 모든 실행이 step ≤ 2. `MAX_STEPS=1`로 낮춰 강제 발동시킨 결과 정상 차단됨 — 아래 참조 |
 
-### 기준 5 검증에서 발견한 결함 2개
+### 기준 5 검증에서 발견한 결함 2개 — 둘 다 수정 완료
 
-`MAX_STEPS`를 1로 임시 축소해 종료 조건을 강제 발동시킨 결과:
+`MAX_STEPS`를 1로 임시 축소해 종료 조건을 강제 발동시킨 결과 드러난 문제들. **평상시(10)에는 보이지 않으며, 안전장치를 강제로 발동시켜야 나타난다.**
 
-1. **툴 대기 중 종료되면 사용자에게 빈 답변이 간다.** `reply = final["messages"][-1].content`는 마지막 메시지의 내용을 그대로 반환하는데, 툴 주문서(AIMessage with tool_calls)의 `content`는 빈 문자열이다. 중단 사유를 사용자에게 알리는 메시지가 없다.
-2. **종료 이유가 잘못 기록될 수 있다.** `_route_after_agent`는 `max_steps` 검사를 먼저 하므로, 툴이 필요 없어 자연 종료될 요청도 한도에 걸리면 `max_steps 도달 → END`로 로그된다. 관측 가능성 관점의 결함.
+1. **툴 대기 중 종료되면 사용자에게 빈 답변이 갔다.** `reply = final["messages"][-1].content`가 마지막 메시지 내용을 그대로 반환하는데, 툴 주문서(AIMessage with tool_calls)의 `content`는 빈 문자열이기 때문.
+   → **수정**: `stop_reason == "max_steps"`이면 중단 안내 문구로 대체. 증상(reply가 빔)이 아니라 원인(stop_reason)을 보고 판단한다.
+2. **종료 이유가 잘못 기록될 수 있었다.** `_route_after_agent`가 `max_steps` 검사를 먼저 하므로, 툴이 필요 없어 자연 종료될 요청도 한도에 걸리면 "한도 초과"로 로그된다.
+   → **수정**: trace의 `stop_reason`을 **원인(step 카운터)이 아니라 결과(최종 대화의 마지막 메시지)**로 판정. 마지막이 툴 주문서면 `max_steps`, 최종 답변이면 `no_tool_calls`. 검사 순서와 무관해지므로 구조적으로 해결된다.
+   → 라우터의 로그 문구 자체는 유지한다. 두 기록은 층이 다르다 — **라우터 로그 = 어느 분기에서 종료됐나(코드 흐름) / `stop_reason` = 왜 끝났나(결과 판정)**.
+
+## 관측(trace)
+
+요청 1건 = trace 파일 1개. `traces/{YYYYMMDD-HHMMSS}-{run_id}.json`에 2층 구조로 저장한다.
+
+- **summary**: `query` · `reply` · `stop_reason` · `total_duration_ms` · `tools_called`
+- **steps**: 노드/툴 단위 항목. 공통(`step`, `node`, `started_at`, `duration_ms`) + `detail`(노드별). tools는 **툴마다 항목 1개** — `args`, `ok`, `result`(200자 + `result_len` + `truncated`)
+
+이 구조로 다음에 답할 수 있다: 요청 내용 / 툴 호출 순서 / 각 툴의 인자 / 결과와 에러 / 최종 답변 / 종료 사유 / 전체·단계별 소요 시간.
+
+**기록 원칙 (민감정보 처리)**: **State를 통째로 덤프하지 않고 기록할 필드를 명시적으로 나열한다.** 따라서 `profile`(이력서)은 trace에 기록되지 않는다. 이유는 셋 — ①profile이 매 단계 반복되면 trace를 읽을 수 없게 되고 ②"무엇을 관측할 것인가"를 정하는 설계가 생략되며 ③State 구조가 바뀔 때 trace 포맷이 조용히 따라 바뀐다. 개인정보 보호는 이 원칙의 부수 효과다. 실제 사용자 이력서를 다루게 되면 이 원칙이 그대로 방어선이 된다.
+
+측정 예시(정상 케이스): 전체 10.8초 중 **LLM 호출 4회가 92%**. `analyze_gap`(3,511ms)이 `load_posting`(85ms)의 41배. `search_postings`는 Mock이라 8ms — 실제 RAG 교체 시 비교 기준선.
 
 둘 다 `MAX_STEPS=10`인 평상시에는 드러나지 않으며, 안전장치를 강제 발동시켜야 보인다. 1.0.1 백로그에 등록.
 
