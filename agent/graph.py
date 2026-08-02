@@ -23,6 +23,7 @@ from langgraph.graph import END, StateGraph
 from langgraph.graph.message import add_messages
 
 import tools as T  # load_posting, search_postings, analyze_gap (실제 구현)
+from agent.session import Session
 from llm import get_llm
 from schemas import GapResult, Meta, Posting, RunAgentResult, UserProfile
 
@@ -44,37 +45,113 @@ def search_postings(job_name: str = "") -> str:
 
 @tool
 def analyze_gap() -> str:
-    """사용자 이력서와 '방금 조회한 공고'의 지원 가능성을 상/중/하로 분석한다. load_posting 뒤에 사용."""
+    """사용자 이력서와 '방금 조회한 공고'의 지원 가능성을 상/중/하로 분석한다. load_posting/select_posting 뒤에 사용."""
     return ""
 
 
-_TOOLS = [load_posting, search_postings, analyze_gap]
+@tool
+def select_posting(ref: int) -> str:
+    """앞서 제시한 공고 목록에서 #번호로 하나를 골라 '현재 공고'로 지정한다.
+    사용자가 '2번', '아까 추천해준 두 번째', 'OO회사 공고'처럼 기존 목록의 공고를 지목하면 사용."""
+    return ""
+
+
+_TOOLS = [load_posting, search_postings, analyze_gap, select_posting]
 
 SYSTEM = """당신은 커리어 코치 AI Agent입니다. 사용자의 이력서(프로필)는 이미 시스템에 있습니다.
-도구:
-- load_posting(url): 공고 URL로 공고 조회
-- search_postings(job_name): 관련 공고 검색 (job_name 비우면 이력서 기반 추천)
-- analyze_gap(): 방금 조회한 공고와 이력서의 지원 가능성(상/중/하) 분석 (load_posting 후)
+이전 대화 내용을 기억하며, 자연스럽게 다음 단계를 제안하는 멀티턴 상담을 진행합니다.
 
-지침:
-- 공고 URL + 합격/지원 가능성 질문 → load_posting 후 analyze_gap 호출.
-- 이력서 기반 공고 추천 → search_postings (job_name 없이).
-- 특정 직군 공고 찾기 → search_postings(job_name).
-- 취업과 무관한 질의 → "취업 관련 외 질의는 받지 않습니다"로 거절 (도구 안 씀).
-- 일상 대화 → 공감하고, 이력서/공고를 주면 도울 수 있음을 안내 (도구 안 씀).
-- **공고를 나열·추천할 때는 각 공고의 URL을 반드시 함께 제시**하세요 (사용자가 바로 갭분석에 쓸 수 있게).
-도구가 더 필요 없으면 한국어로 최종 답변을 작성하세요."""
+도구:
+- load_posting(url): 공고 URL로 공고 조회 → 현재 공고로 지정
+- select_posting(ref): 앞서 제시한 목록에서 #번호로 공고 선택 → 현재 공고로 지정
+- search_postings(job_name): 관련 공고 검색 (job_name 비우면 이력서 기반 추천)
+- analyze_gap(): 현재 공고와 이력서의 지원 가능성(상/중/하) 분석
+
+## 요청 유형별 처리
+
+1) 이력서 기반 추천 요청 (공고 없음)
+   → search_postings (job_name 없이). 결과를 보여준 뒤,
+     "관심 있는 공고의 번호를 알려주시면 지원 가능성을 분석해 드릴게요"라고 **다음 단계를 제안**한다.
+
+2) 공고 URL만 주고 분석 요청 (합격 가능성 언급 없음)
+   → load_posting 후, 공고 내용을 **사람이 읽기 좋게 정리**해 제시한다
+     (회사·직무·경력·지역·마감, 주요 업무와 자격요건을 항목으로).
+     그리고 "이력서와 비교한 지원 가능성도 분석해 드릴까요?"라고 **제안**한다.
+
+3) 이력서 + 공고로 합격/지원 가능성 요청
+   → (URL이면 load_posting, 번호·이름이면 select_posting) 후 analyze_gap.
+     level='상'이면 근거만 제시한다. **추가 검색을 하지 않는다.**
+     level='중'/'하'이면 근거와 함께 시스템이 제공하는 대체 직군 공고를 안내한다.
+
+4) 특정 직군 공고 검색 → search_postings(job_name). 이후 1)과 같이 제안한다.
+
+5) 일상 대화 → 공감한 뒤, 이력서 기반 추천·공고 분석·지원 가능성 분석이 가능함을 알리고 유도한다. (도구 안 씀)
+
+6) 취업과 무관한 질의 → "취업 관련 외 질의는 받지 않습니다"로 거절한다. (도구 안 씀)
+
+## 공고 번호(#N) 규칙 — 반드시 지킬 것
+- 도구 결과에 `#3 회사 | 제목 | URL` 형태로 **시스템이 부여한 번호**가 들어 있다.
+  답변에서 공고를 나열할 때는 **반드시 그 번호를 그대로** 쓴다.
+  올바른 예) `#4 ㈜코콤 | 스마트홈 서버 백엔드 개발자 — https://...`
+  잘못된 예) `1. ㈜코콤 ...`  ← 임의로 1,2,3을 다시 매기면 안 된다.
+  번호는 대화 전체에서 누적되므로, 두 번째 검색 결과는 #1이 아니라 #4부터 시작할 수 있다.
+  사용자가 그 번호로 공고를 지목하기 때문에 **번호가 어긋나면 엉뚱한 공고가 분석된다.**
+- 사용자가 번호("2번")·순서("두 번째")·회사명("코콤 공고")으로 기존 공고를 지목하면,
+  대화 내용에서 해당 **#번호를 찾아 select_posting(그 번호)** 를 호출한다.
+- 어느 공고인지 확신할 수 없으면 추측하지 말고 **번호를 되물어본다.**
+- URL을 직접 받은 경우에만 load_posting을 쓴다. **URL을 기억에서 지어내지 않는다.**
+
+## 공통
+- 공고를 나열·추천할 때는 번호와 URL을 함께 제시한다.
+- 이전 턴에서 이미 조회·분석한 내용은 다시 조회하지 말고 대화 내용을 활용한다.
+- 도구가 더 필요 없으면 한국어로 최종 답변을 작성한다."""
 
 # 에이전트 타입을 클래스로써 선언한듯 함.
 class AgentState(TypedDict):
+    """설계서 §9-2의 State 수명 분류를 그대로 반영한다.
+
+    세션 영속(턴을 넘어 유지): messages · profile · posting_registry · next_ref
+    요청 한정(매 요청 초기화): current_posting · tools_called · level · step · trace
+      → 묵은 level이 남으면 auto_search가 엉뚱하게 발동하므로 반드시 리셋한다.
+    """
+
     run_id: str
+    session_id: str
+    # --- 세션 영속 ---
     messages: Annotated[list, add_messages]
     profile: Optional[UserProfile]
+    posting_registry: dict[int, Posting]   # #번호 → 공고 (덮어쓰지 않고 누적)
+    next_ref: int                          # 다음 부여할 번호
+    # --- 요청 한정 ---
     current_posting: Optional[Posting]
     tools_called: list[str]
     level: Optional[str]
     step: int
-    trace: list[dict]        # ← 추가
+    trace: list[dict]
+
+
+def _register_postings(registry: dict, next_ref: int, postings: list) -> tuple[dict, int, list[str]]:
+    """검색 결과에 #번호를 부여해 registry에 누적하고, 표시용 줄 목록을 돌려준다.
+
+    번호를 코드가 매기고 코드가 인출하므로(select_posting), 모델은 '몇 번인지 해석'만 한다.
+    URL을 모델이 베껴 쓰다 틀리는 경로를 없애기 위함 (설계서 §9-2).
+
+    이미 등록된 공고(같은 URL)는 **기존 번호를 재사용**한다 — 검색과 auto_search가
+    같은 공고를 다시 내놓을 때 한 공고에 번호가 여러 개 붙으면 사용자가 헷갈리기 때문.
+    """
+    registry = dict(registry)
+    by_url = {p.url: n for n, p in registry.items() if p.url}
+    lines = []
+    for p in postings:
+        ref = by_url.get(p.url) if p.url else None
+        if ref is None:
+            ref = next_ref
+            registry[ref] = p
+            if p.url:
+                by_url[p.url] = ref
+            next_ref += 1
+        lines.append(f"#{ref} {p.company} | {str(p.title)[:40]} | {p.url}")
+    return registry, next_ref, lines
     
 # agent 노드로 툴이 아닌 그 외 내용을 담는 노드인듯 함 (틀림)
 # -> 모델을 호출하는 곳임 (결과가 툴 호출이 될 수도, 최종 답변이 될 수도 있음)
@@ -110,6 +187,8 @@ def _tools_node(state: AgentState) -> dict:
     tools_called = list(state.get("tools_called", []))
     level = state.get("level")
     current_posting = state.get("current_posting")
+    registry = dict(state.get("posting_registry", {}))
+    next_ref = state.get("next_ref", 1)
     out = []
 
     trace = list(state.get("trace", []))
@@ -140,16 +219,33 @@ def _tools_node(state: AgentState) -> dict:
                 ok = False
             else:
                 res = T.search_postings(jn) if jn else T.search_postings(profile)
+                top = res.postings[:3]
+                registry, next_ref, lines = _register_postings(registry, next_ref, top)
                 parts = []
-                for p in res.postings[:3]:
+                for p, line in zip(top, lines):
                     m = p.match_reason
                     why = (m.matched_skills or m.matched_keywords)[:3]
-                    parts.append(f"{p.company} | {str(p.title)[:30]} | {p.url} (score {p.score}, 매칭 {why})")
+                    parts.append(f"{line} (score {p.score}, 매칭 {why})")
                 summary = (f"공고 {len(res.postings)}건:\n" + "\n".join(parts)) if res.postings else "관련 공고 없음"
+
+        elif name == "select_posting":
+            ref = args.get("ref")
+            picked = registry.get(int(ref)) if str(ref).lstrip("-").isdigit() else None
+            if picked is None:
+                available = ", ".join(f"#{n}" for n in sorted(registry)) or "(없음)"
+                summary = f"#{ref} 공고를 찾을 수 없습니다. 선택 가능한 번호: {available}"
+                ok = False
+            else:
+                current_posting = picked
+                body = (picked.detail_text or "").strip()
+                excerpt = (body[:500] + "…") if len(body) > 500 else (body or "(본문 없음 — 이미지 공고)")
+                summary = (f"#{ref} 공고 선택됨 — {picked.company} | {picked.title}\n"
+                           f"경력:{picked.experience} · 지역:{picked.location} · 마감:{picked.deadline}\n"
+                           f"본문발췌: {excerpt}")
 
         elif name == "analyze_gap":
             if current_posting is None:
-                summary = "갭분석 불가: 조회된 공고가 없습니다 — 먼저 공고 URL을 알려주세요."
+                summary = "갭분석 불가: 조회된 공고가 없습니다 — 공고 URL을 주시거나 목록의 #번호를 알려주세요."
                 ok = False
             elif profile is None:
                 summary = "갭분석 불가: 이력서가 없습니다."
@@ -183,7 +279,15 @@ def _tools_node(state: AgentState) -> dict:
          },
         })
 
-    return {"messages": out, "tools_called": tools_called, "level": level, "current_posting": current_posting, "trace": trace}
+    return {
+        "messages": out,
+        "tools_called": tools_called,
+        "level": level,
+        "current_posting": current_posting,
+        "posting_registry": registry,
+        "next_ref": next_ref,
+        "trace": trace,
+    }
 
 # 이건 뭐지? 뭔가 모양을 보니 갭분석 후 대체 직군 찾는 부분인듯 한데 잘은 모르겠음
 def _auto_search_node(state: AgentState) -> dict:
@@ -198,7 +302,9 @@ def _auto_search_node(state: AgentState) -> dict:
         f"'직군명'만 (설명 없이) 출력하세요. 스킬: {skills}"
     ).content.strip().splitlines()[0].strip()
     res = T.search_postings(alt)
-    lst = [f"{p.company} | {str(p.title)[:30]} | {p.url}" for p in res.postings[:3]]
+    registry, next_ref, lst = _register_postings(
+        state.get("posting_registry", {}), state.get("next_ref", 1), res.postings[:3]
+    )
     tools_called = list(state.get("tools_called", [])) + ["search_postings"]
     log.info("[%s] node=auto_search 대체직군=%r → %d건", state["run_id"], alt, len(res.postings))
     ctx = f"[시스템: 갭이 커서 대체직군 '{alt}' 공고 {len(res.postings)}건]\n" + "\n".join(lst)
@@ -215,7 +321,13 @@ def _auto_search_node(state: AgentState) -> dict:
         },
     })
 
-    return {"messages": [HumanMessage(content=ctx)], "tools_called": tools_called, "trace": trace}
+    return {
+        "messages": [HumanMessage(content=ctx)],
+        "tools_called": tools_called,
+        "posting_registry": registry,
+        "next_ref": next_ref,
+        "trace": trace,
+    }
 
 # 이름과 내용을 보니 맥스스텝에 도달하면 끝내는건가?? 잘 모르겟음
 # -> 마지막 줄을 보삼
@@ -254,28 +366,56 @@ def _graph():
         _GRAPH = g.compile()
     return _GRAPH
 
-# 쿼리와 유저 프로필정보를 받아서, 에이전트 자체를 호출하는건가? 디테일하게 는 잘 모르겠음.
-def run_agent(query: str, profile: UserProfile | dict | None = None) -> RunAgentResult:
-    """자연어 쿼리 + (사전파싱) profile → RunAgentResult{reply, meta}. raise 안 함."""
+def run_agent(
+    query: str,
+    profile: UserProfile | dict | None = None,
+    session: Session | None = None,
+) -> RunAgentResult:
+    """자연어 쿼리 → RunAgentResult{reply, meta}. raise 안 함.
 
-    t0 = time.perf_counter()                                    # ← 추가
-    started_at = datetime.now().isoformat(timespec="seconds")   # ← 추가
+    session을 주면 **멀티턴**으로 동작한다 — 이전 대본과 공고 registry를 이어받고,
+    실행이 끝나면 세션에 되돌려 저장한다. session이 없으면 기존처럼 단발 실행(1.0.0 호환).
+
+    세션 영속 필드만 이어받고 **요청 한정 필드는 매번 초기화**한다 (설계서 §9-2).
+    묵은 level/current_posting이 남으면 auto_search 오발동·엉뚱한 공고 분석이 발생하기 때문.
+    """
+    t0 = time.perf_counter()
+    started_at = datetime.now().isoformat(timespec="seconds")
 
     run_id = uuid.uuid4().hex[:8]
     if isinstance(profile, dict):
         profile = UserProfile(**profile)
+    if session is not None:
+        if profile is None:
+            profile = session.profile          # 세션에 있는 이력서 사용
+        elif session.profile is None:
+            session.profile = profile          # 첫 턴에 받은 이력서를 세션에 보관
+
+    history = list(session.messages) if session else []
+
     init: AgentState = {
         "run_id": run_id,
-        "messages": [HumanMessage(content=query)],
+        "session_id": session.session_id if session else "",
+        # 세션 영속 — 이어받는다
+        "messages": [*history, HumanMessage(content=query)],
         "profile": profile,
+        "posting_registry": dict(session.posting_registry) if session else {},
+        "next_ref": session.next_ref if session else 1,
+        # 요청 한정 — 매번 초기화
         "current_posting": None,
         "tools_called": [],
         "level": None,
         "step": 0,
-        "trace": [],          # ← 추가
+        "trace": [],
     }
     final = _graph().invoke(init, {"recursion_limit": 4 * MAX_STEPS})
     reply = final["messages"][-1].content
+
+    # 영속 필드만 세션에 되돌려 저장
+    if session is not None:
+        session.messages = final["messages"]
+        session.posting_registry = final["posting_registry"]
+        session.next_ref = final["next_ref"]
 
     last = final["messages"][-1]
     stop_reason = "max_steps" if getattr(last, "tool_calls", None) else "no_tool_calls"
@@ -299,8 +439,10 @@ def run_agent(query: str, profile: UserProfile | dict | None = None) -> RunAgent
     # 쓰기
     with open(path, "w", encoding="utf-8") as f:
          json.dump(
-            {                                               
+            {
                 "run_id": run_id,
+                "session_id": session.session_id if session else "",
+                "turn": len(history) // 2 + 1,   # 대략적인 턴 번호(멀티턴 추적용)
                 "started_at": started_at,
                 "summary": {
                     "query": query,
