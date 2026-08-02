@@ -60,10 +60,32 @@ pip install -r requirements.txt
 # 2. 환경 변수
 cp .env.example .env   # GMS_KEY 채우기
 
-# 3. 실행
-python run.py    # 스모크 — 시나리오3(갭분석) 1회 자동 실행
-python chat.py   # 대화형 — 직접 질의 입력
+# 3-a. CLI
+python run.py                                  # 스모크 — 갭분석 1회 자동 실행
+python chat.py                                 # 대화형(멀티턴). :new 세션초기화 · :state 상태
+python chat.py 이력서_정민준_백엔드.docx          # 다른 이력서로 시작
+
+# 3-b. HTTP API
+uvicorn api.main:app --reload --port 8000      # http://localhost:8000/docs
+
+# 검증
+python tests/smoke_multiturn.py    # 4턴 대화 — 번호 지목
+python tests/smoke_scenarios.py    # 시나리오 6개 스윕
+python tests/smoke_api.py          # API 멀티턴 (서버 기동 후)
 ```
+
+### HTTP API (1.1.0)
+
+| 엔드포인트 | 역할 |
+|---|---|
+| `POST /session` | 세션 생성. `{"resume": "이력서_정민준_백엔드.docx"}` (생략 시 기본 이력서) → `{session_id, resume, skills_count}` |
+| `POST /chat` | 한 턴 진행. `{session_id, message}` → `{reply, meta, postings}` |
+| `GET /session/{id}` | 세션 상태 — 등록된 공고 목록(#번호), 턴 수 |
+| `GET /health` | 상태 확인 |
+
+응답의 `postings`에 **`#번호`가 포함**되므로 웹은 그 목록을 그대로 그리면 되고, 사용자가 "2번"이라고 하면 서버가 정확한 공고를 인출한다.
+
+**계층 경계**: API는 세션을 찾아 넘기고 결과를 감싸는 일만 한다. Agent 실행(`run_agent`)과 세션 보관(`agent.session`)은 core 소유이며 **CLI와 동일한 것을 쓴다** — 웹을 붙여도 core가 바뀌지 않는다. 이력서는 파일명만 받고 서버가 폴더를 정한다(경로 조작 차단).
 
 ### 환경 변수
 
@@ -183,11 +205,17 @@ python chat.py   # 대화형 — 직접 질의 입력
 
 ```
 1.0.0  ✅ 단발 요청 처리, 갭분석 + 대체직군 분기, trace 관측 인프라
-1.1.0     멀티턴 — 대화 맥락 유지, 시나리오 간 유도, posting_registry
+1.1.0  ✅ 멀티턴 — 대화 맥락 유지, 시나리오 간 유도, posting_registry, HTTP API
 1.2.0     RAG 실물 — search_postings Mock 교체 (계약 불변, 몸통만)
 ────────── 1.2.0 도달 ──────────
 이후       비용 최적화 / 가드레일 — 기능이 확정된 뒤에 (trace를 입력으로 사용)
 ```
+
+### 1.1.0에서 더해진 것
+
+- **멀티턴**: 세션이 대화 맥락을 유지한다. State는 **수명별로 분리** — 세션 영속(`messages`·`profile`·`posting_registry`)과 요청 한정(`current_posting`·`level`·`step`·`tools_called`)을 나누고, 후자는 매 요청 초기화한다. 묵은 `level`이 남으면 대체직군 검색이 엉뚱하게 발동하기 때문.
+- **`posting_registry` + `select_posting(ref)`**: 제시한 공고에 세션 전역 `#번호`를 부여해 누적한다. 사용자가 "2번"·"아까 그 공고"라고 하면 **어느 것인지 해석은 모델이, 정확한 공고 인출은 코드가** 한다. 모델이 URL을 텍스트로 베끼다 틀리는 경로를 없앤 것. 같은 공고(URL)는 기존 번호를 재사용한다.
+- **HTTP API**: 세션 저장을 서버가 맡고 클라이언트는 `session_id`만 들고 다닌다.
 
 비용·보안을 뒤로 둔 이유: 멀티턴·RAG가 들어가면 토큰 사용 패턴과 공격 표면이 달라지므로, 기능 확정 전 최적화는 두 번 일하게 된다.
 
@@ -195,7 +223,7 @@ python chat.py   # 대화형 — 직접 질의 입력
 
 | 항목 | 1.0.0 현재 | 계획 |
 |---|---|---|
-| **멀티턴 대화** | `run_agent` 1회 = 요청 1건. State가 매 호출마다 초기화되므로 이전 턴의 추천 결과를 기억하지 않음 | **바로 다음 목표 (1.1.0).** 시나리오 간 유도(추천 → 갭분석)를 위해 대화 맥락 유지가 필요 |
+| ~~멀티턴 대화~~ | **1.1.0에서 구현 완료** — 세션 기반 맥락 유지, 시나리오 간 유도, #번호 지목 | 세션 저장이 메모리라 서버 재시작 시 소멸(프로토타입). 영속화는 이후 |
 | **실제 RAG 검색** | `search_postings`는 naive 키워드 매칭 Mock. 입출력 계약은 고정 | 1.1.0 이후 **직접 구현 예정** (함수 몸통만 교체) |
 | **갭분석 품질** | 설계서 §8 보수적 판정 원칙 — **구조적 동작만** 판정. 판정 정확도는 보장하지 않음 | 전체 기능이 안정화된 뒤 점진 개선 (LLM-as-judge 전환 검토 = D16) |
 | **HTTP API·UI** | 순수 파이썬 core만 (`run.py` / `chat.py`) | 전체 기능 안정화 시 FastAPI 추가 |

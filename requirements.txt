@@ -15,3 +15,7 @@ python-docx==1.2.0
 
 # 환경변수(.env) 로드 — GMS_KEY 등 (task 02~)
 python-dotenv==1.2.2
+
+# HTTP API (1.1.0)
+fastapi==0.141.1
+uvicorn[standard]==0.52.1
