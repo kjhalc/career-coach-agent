@@ -1,0 +1,51 @@
+{
+  "run_id": "5c557ff9",
+  "started_at": "2026-08-02T16:02:41",
+  "summary": {
+    "query": "해당 url 공고를 분석해 https://ssafy2.dkyobobook.co.kr/myLib/myBorrowList.ink",
+    "reply": "제시하신 URL의 공고를 조회할 수 없습니다. 해당 URL이 유효한 공고가 아닐 수 있습니다. 다른 공고 URL을 제공해 주시면 다시 분석해 드리겠습니다.",
+    "stop_reason": "no_tool_calls",
+    "total_duration_ms": 2797,
+    "tools_called": [
+      "load_posting"
+    ]
+  },
+  "steps": [
+    {
+      "step": 1,
+      "node": "agent",
+      "started_at": "2026-08-02T16:02:41",
+      "duration_ms": 1128,
+      "detail": {
+        "tool_calls": [
+          "load_posting"
+        ]
+      }
+    },
+    {
+      "step": 1,
+      "node": "tools",
+      "started_at": "2026-08-02T16:02:42",
+      "duration_ms": 71,
+      "detail": {
+        "tool": "load_posting",
+        "args": {
+          "url": "https://ssafy2.dkyobobook.co.kr/myLib/myBorrowList.ink"
+        },
+        "ok": false,
+        "result": "공고 조회 실패: NOT_FOUND — 해당 URL 공고가 DB에 없음: https://ssafy2.dkyobobook.co.kr/myLib/myBorrowList.ink",
+        "result_len": 95,
+        "truncated": false
+      }
+    },
+    {
+      "step": 2,
+      "node": "agent",
+      "started_at": "2026-08-02T16:02:42",
+      "duration_ms": 1592,
+      "detail": {
+        "tool_calls": []
+      }
+    }
+  ]
+}

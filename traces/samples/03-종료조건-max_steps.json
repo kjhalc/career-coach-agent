@@ -1,0 +1,24 @@
+{
+  "run_id": "03cc4818",
+  "started_at": "2026-08-02T16:05:13",
+  "summary": {
+    "query": "내 이력서 기반으로 합격가능성 높은 공고 찾아줘",
+    "reply": "",
+    "stop_reason": "max_steps",
+    "total_duration_ms": 1378,
+    "tools_called": []
+  },
+  "steps": [
+    {
+      "step": 1,
+      "node": "agent",
+      "started_at": "2026-08-02T16:05:13",
+      "duration_ms": 1375,
+      "detail": {
+        "tool_calls": [
+          "search_postings"
+        ]
+      }
+    }
+  ]
+}

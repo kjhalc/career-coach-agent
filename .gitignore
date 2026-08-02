@@ -26,3 +26,8 @@ Thumbs.db
 
 # Logs
 *.log
+
+# 실행 trace (매 실행마다 쌓임 — 골라낸 표본만 samples/에 두고 커밋)
+# 주의: `traces/`로 쓰면 git이 폴더 안으로 안 들어가 예외 규칙이 안 먹는다 → `traces/*`
+traces/*
+!traces/samples/
