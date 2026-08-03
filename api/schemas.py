@@ -11,17 +11,29 @@ from pydantic import BaseModel, Field
 
 
 class CreateSessionRequest(BaseModel):
+    """이력서 입력은 세 방식 중 하나. 둘 다 주면 `resume_text`가 우선한다.
+
+    · `resume_text` — 사용자가 붙여넣은 이력서 텍스트 (웹 연동 시 권장)
+    · `resume`      — 서버에 있는 샘플 파일명 (개발·데모용)
+    · 둘 다 생략    — 기본 샘플 이력서
+    """
+
+    resume_text: Optional[str] = Field(
+        default=None,
+        description="이력서 전문 텍스트(붙여넣기). docx에서 복사한 내용을 그대로 넣어도 된다.",
+        examples=["이서현\n프론트엔드 개발자\n\n[기술]\nReact, TypeScript, ..."],
+    )
     resume: Optional[str] = Field(
         default=None,
         description="서버의 sample_data/ 또는 sample_data/합성이력서/ 에 있는 이력서 파일명. "
-                    "비우면 기본 이력서를 사용한다.",
+                    "개발·데모용. 비우면 기본 이력서를 사용한다.",
         examples=["이력서_정민준_백엔드.docx"],
     )
 
 
 class CreateSessionResponse(BaseModel):
     session_id: str
-    resume: str
+    resume: str = Field(description="사용한 이력서 출처 (파일명 또는 '(text)')")
     skills_count: int
 
 

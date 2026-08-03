@@ -80,7 +80,7 @@ python tests/smoke_api.py          # API 멀티턴 (서버 기동 후)
 
 | 엔드포인트 | 역할 |
 |---|---|
-| `POST /session` | 세션 생성. `{"resume": "이력서_정민준_백엔드.docx"}` (생략 시 기본 이력서) → `{session_id, resume, skills_count}` |
+| `POST /session` | 세션 생성. **`{"resume_text": "이력서 전문..."}`** (붙여넣기, 웹 연동 시 권장) 또는 `{"resume": "이력서_정민준_백엔드.docx"}` (서버 샘플, 개발용). 생략 시 기본 이력서 → `{session_id, resume, skills_count}` |
 | `POST /chat` | 한 턴 진행. `{session_id, message}` → `{reply, meta, postings}` |
 | `GET /session/{id}` | 세션 상태 — 등록된 공고 목록(#번호), 턴 수 |
 | `GET /health` | 상태 확인 |

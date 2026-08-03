@@ -30,9 +30,14 @@ def docx_to_text(path: str) -> str:
     return "\n".join(paras)
 
 
-def parse_resume(path: str) -> UserProfile:
-    """docx 이력서를 UserProfile로 파싱한다(structured, mid 티어)."""
-    resume_text = docx_to_text(path)
+def parse_resume_text(resume_text: str) -> UserProfile:
+    """이력서 **텍스트**를 UserProfile로 파싱한다 (structured, mid 티어).
+
+    파싱 본체이며 입력 형식과 무관하다. docx·텍스트 붙여넣기 등 어떤 경로든
+    **텍스트로 만든 뒤 이 함수를 호출**한다 (docx가 특별한 게 아니라 텍스트를 꺼내는 껍데기일 뿐).
+    """
+    if not resume_text or not resume_text.strip():
+        raise ValueError("이력서 텍스트가 비어 있습니다.")
     structured = get_structured_llm("mid", UserProfile)
     return structured.invoke(
         [
@@ -40,3 +45,8 @@ def parse_resume(path: str) -> UserProfile:
             ("human", f"다음 이력서에서 정보를 추출하세요:\n\n{resume_text}"),
         ]
     )
+
+
+def parse_resume(path: str) -> UserProfile:
+    """docx 이력서 **파일**을 UserProfile로 파싱한다."""
+    return parse_resume_text(docx_to_text(path))

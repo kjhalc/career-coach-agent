@@ -25,7 +25,7 @@ from api.schemas import (
     PostingRef,
     SessionStateResponse,
 )
-from preprocess import parse_resume
+from preprocess import parse_resume, parse_resume_text
 
 logging.basicConfig(level=logging.INFO, format="%(message)s")
 logging.getLogger("httpx").setLevel(logging.WARNING)
@@ -71,14 +71,28 @@ def health() -> dict:
 
 @app.post("/session", response_model=CreateSessionResponse)
 def create(req: CreateSessionRequest) -> CreateSessionResponse:
-    """대화 세션을 만든다. 이력서는 서버에 있는 샘플 파일명으로 지정한다."""
-    path = _resolve_resume(req.resume)
-    profile = parse_resume(path)
+    """대화 세션을 만든다.
+
+    이력서는 `resume_text`(붙여넣기, 웹 연동 시 권장) 또는 `resume`(서버 샘플 파일명, 개발용).
+    둘 다 없으면 기본 샘플을 쓴다. 파싱은 두 경로 모두 `parse_resume_text`로 수렴한다.
+    """
+    if req.resume_text:
+        try:
+            profile = parse_resume_text(req.resume_text)
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e)) from e
+        source = "(text)"
+    else:
+        path = _resolve_resume(req.resume)
+        profile = parse_resume(path)
+        source = os.path.basename(path)
+
     session = create_session(profile)
-    log.info("[api] session created %s (%s)", session.session_id, path)
+    log.info("[api] session created %s (%s, skills=%d)",
+             session.session_id, source, len(profile.skills))
     return CreateSessionResponse(
         session_id=session.session_id,
-        resume=os.path.basename(path),
+        resume=source,
         skills_count=len(profile.skills),
     )
 
