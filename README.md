@@ -2,8 +2,9 @@
 
 이력서와 채용공고를 받아 **지원 가능성(갭)을 분석**하고, 갭이 크면 **대체 직군 공고를 찾아주는** AI Agent.
 
-- 설계서: [`design_1.0.0.md`](./design_1.0.0.md) (6주차 과제 산출물)
-- 상세 설계 정본: [`agent 설계 명세서/agent_prototype_1.0.0.md`](./agent%20설계%20명세서/agent_prototype_1.0.0.md)
+- **설계서 (현재 = 2.0.0)**: [`design_2.0.0.md`](./design_2.0.0.md) ← 멀티턴·API·툴 4개 반영. **설계 단일 출처**
+- 이전 설계서: [`design_1.0.0.md`](./design_1.0.0.md) (1.0.0 시점 판단 기록, 보존용)
+- 상세 설계 정본(1.0.0): [`agent 설계 명세서/agent_prototype_1.0.0.md`](./agent%20설계%20명세서/agent_prototype_1.0.0.md)
 - 개발 진행 기록: [`prototype_1.0.0/`](./prototype_1.0.0/) — 결정 로그·태스크 계약·테스트 로그
 
 ## 왜 Workflow가 아니라 Agent인가
@@ -45,9 +46,10 @@ LangGraph `StateGraph` 기반. 노드 3개 + 조건엣지 2개.
 
 | Tool | 실제/Mock | 역할 | 실패 시 |
 |---|---|---|---|
-| `load_posting(url)` | **실제** (샘플 JSON DB) | 공고 URL로 공고 1건 조회 | `ToolError(error="NOT_FOUND", detail=...)` |
-| `search_postings(job_name)` | **Mock** (naive 키워드 매칭) | 유사 공고 검색. 실제 RAG는 별도 담당 — 입출력 계약 고정, 함수 몸통만 교체 예정 | 0건 → 빈 배열 / 오류 → `SEARCH_FAILED` |
-| `analyze_gap()` | 실제 (LLM 판정) | 이력서 × 공고의 지원 가능성을 상/중/하로 분석 | `ToolError(error="INSUFFICIENT_INPUT", ...)` |
+| `load_posting(url)` | **실제** (샘플 JSON DB) | 공고 URL로 공고 1건 조회 → 현재 공고로 지정 | `ToolError(error="NOT_FOUND", detail=...)` |
+| `select_posting(ref)` | 실제 | **목록의 #번호로 공고 선택** → 현재 공고로 지정 (멀티턴) | 번호 없음 → 선택 가능한 번호 안내 |
+| `search_postings(job_name)` | **Mock** (naive 키워드 매칭) | 유사 공고 검색. 실제 RAG는 다음 목표 — 입출력 계약 고정, 함수 몸통만 교체 | 0건 → 빈 배열 / 오류 → `SEARCH_FAILED` |
+| `analyze_gap()` | 실제 (LLM 판정) | 이력서 × 현재 공고의 지원 가능성을 상/중/하로 분석 | `ToolError(error="INSUFFICIENT_INPUT", ...)` |
 
 **실패는 예외(raise)로 던지지 않고 `ToolError` 객체로 반환**한다. 호출한 쪽(`tools` 노드)이 타입으로 갈라(`isinstance`) 실패 사유를 `ToolMessage`로 대본에 넣으므로, LLM이 그것을 읽고 폴백을 선택할 수 있다. `run_agent`는 raise하지 않는다.
 
